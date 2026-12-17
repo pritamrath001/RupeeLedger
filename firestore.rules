@@ -1,0 +1,325 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+
+    function isValidUserLedgerMeta(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.seeded is bool &&
+        (!('currencyCode' in data) || data.currencyCode == null || (data.currencyCode is string && data.currencyCode.size() >= 1 && data.currencyCode.size() <= 8)) &&
+        (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 80));
+    }
+
+    function isValidAccount(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.group is string && data.group in ['CASH', 'BANK', 'SAVINGS', 'CARD', 'INVESTMENTS', 'LOAN', 'OTHER'] &&
+        data.balancePaise is int && data.balancePaise >= -999999999999 && data.balancePaise <= 999999999999 &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+        data.colorHex is int &&
+        (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 200)) &&
+        (!('hidden' in data) || data.hidden is bool) &&
+        (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000));
+    }
+
+    function isValidCategory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.type is string && data.type in ['INCOME', 'EXPENSE'] &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+        data.colorHex is int &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        (!('subcategories' in data) || (data.subcategories is list && data.subcategories.size() <= 30));
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.type is string && data.type in ['INCOME', 'EXPENSE', 'TRANSFER'] &&
+        data.amountPaise is int && data.amountPaise > 0 && data.amountPaise <= 999999999999 &&
+        data.accountId is string && isValidId(data.accountId) &&
+        (!('toAccountId' in data) || data.toAccountId == null || (data.toAccountId is string && data.toAccountId.size() <= 128)) &&
+        (data.type != 'TRANSFER' || ('toAccountId' in data && data.toAccountId is string && isValidId(data.toAccountId) && data.toAccountId != data.accountId)) &&
+        data.categoryId is string && data.categoryId.size() <= 128 &&
+        data.categoryName is string && data.categoryName.size() <= 60 &&
+        data.note is string && data.note.size() <= 300 &&
+        data.occurredAtMillis is int && data.occurredAtMillis > 0 &&
+        (!('receiptUri' in data) || data.receiptUri == null || (data.receiptUri is string && data.receiptUri.size() <= 1000)) &&
+        data.repeatFrequency is string && data.repeatFrequency in ['NONE', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] &&
+        data.bookmarked is bool &&
+        (!('bookmarkTitle' in data) || data.bookmarkTitle == null || (data.bookmarkTitle is string && data.bookmarkTitle.size() <= 60));
+    }
+
+    function isValidBudget(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.monthKey is string && data.monthKey.size() >= 3 && data.monthKey.size() <= 10 &&
+        data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128 &&
+        data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 60 &&
+        data.limitPaise is int && data.limitPaise > 0 && data.limitPaise <= 999999999999;
+    }
+
+    function isValidRecurring(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.type is string && data.type in ['INCOME', 'EXPENSE', 'TRANSFER'] &&
+        data.amountPaise is int && data.amountPaise > 0 && data.amountPaise <= 999999999999 &&
+        data.accountId is string && isValidId(data.accountId) &&
+        (!('toAccountId' in data) || data.toAccountId == null || (data.toAccountId is string && data.toAccountId.size() <= 128)) &&
+        (data.type != 'TRANSFER' || ('toAccountId' in data && data.toAccountId is string && isValidId(data.toAccountId) && data.toAccountId != data.accountId)) &&
+        data.categoryId is string && data.categoryId.size() <= 128 &&
+        data.categoryName is string && data.categoryName.size() <= 60 &&
+        data.note is string && data.note.size() <= 300 &&
+        data.frequency is string && data.frequency in ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] &&
+        data.nextDueMillis is int && data.nextDueMillis > 0 &&
+        data.active is bool;
+    }
+
+    function isValidEncryptedVaultChunk(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.version is int && data.version == 1 &&
+        data.algorithm is string && data.algorithm == 'AES-256-GCM' &&
+        data.keyMode is string && data.keyMode in ['AUTO_ACCOUNT', 'PASSPHRASE'] &&
+        data.kdfIterations is int && data.kdfIterations >= 100000 && data.kdfIterations <= 600000 &&
+        data.saltB64 is string && data.saltB64.size() >= 16 && data.saltB64.size() <= 128 &&
+        data.ivB64 is string && data.ivB64.size() >= 12 && data.ivB64.size() <= 64 &&
+        data.ciphertextB64 is string && data.ciphertextB64.size() >= 1 && data.ciphertextB64.size() <= 750000 &&
+        data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 200 &&
+        data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 200 &&
+        data.chunkIndex < data.chunkCount &&
+        data.checksumSha256 is string && data.checksumSha256.size() == 64;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserLedgerMeta(incoming(), userId) &&
+        incoming().keys().hasAll(['userId', 'seeded', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'seeded', 'currencyCode', 'displayName', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserLedgerMeta(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'currencyCode', 'displayName', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Accounts subcollection
+      match /accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(accountId) &&
+          isValidAccount(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'name', 'group', 'balancePaise', 'iconKey', 'colorHex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'group', 'balancePaise', 'iconKey', 'colorHex', 'note', 'hidden', 'sortOrder', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+          isValidId(accountId) &&
+          isValidAccount(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          (
+            // Action 1: Double-entry balance adjustment
+            incoming().diff(existing()).affectedKeys().hasOnly(['balancePaise', 'updatedAt']) ||
+            // Action 2: Show/Hide visibility toggle
+            incoming().diff(existing()).affectedKeys().hasOnly(['hidden', 'updatedAt']) ||
+            // Action 3: Modify account display order
+            incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt']) ||
+            // Action 4: Account metadata / details edit
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'group', 'balancePaise', 'iconKey', 'colorHex', 'note', 'hidden', 'sortOrder', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      // Categories subcollection
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(categoryId) &&
+          isValidCategory(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'name', 'type', 'iconKey', 'colorHex', 'sortOrder', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'type', 'iconKey', 'colorHex', 'sortOrder', 'subcategories', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+          isValidId(categoryId) &&
+          isValidCategory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'iconKey', 'colorHex', 'sortOrder', 'subcategories', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      // Transactions subcollection
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(transactionId) &&
+          isValidTransaction(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'type', 'amountPaise', 'accountId', 'categoryId', 'categoryName', 'note', 'occurredAtMillis', 'repeatFrequency', 'bookmarked', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'type', 'amountPaise', 'accountId', 'toAccountId', 'categoryId', 'categoryName', 'note', 'occurredAtMillis', 'receiptUri', 'repeatFrequency', 'bookmarked', 'bookmarkTitle', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().accountId)) &&
+          (incoming().type != 'TRANSFER' || existsAfter(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().toAccountId)));
+
+        allow update: if isOwner(userId) &&
+          isValidId(transactionId) &&
+          isValidTransaction(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          (
+            // Action 1: Toggle bookmark
+            incoming().diff(existing()).affectedKeys().hasOnly(['bookmarked', 'bookmarkTitle', 'updatedAt']) ||
+            // Action 2: Full transaction edit
+            incoming().diff(existing()).affectedKeys().hasOnly(['type', 'amountPaise', 'accountId', 'toAccountId', 'categoryId', 'categoryName', 'note', 'occurredAtMillis', 'receiptUri', 'repeatFrequency', 'bookmarked', 'bookmarkTitle', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      // Budgets subcollection
+      match /budgets/{budgetId} {
+        allow get: if isOwner(userId) && isValidId(budgetId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(budgetId) &&
+          isValidBudget(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'monthKey', 'categoryId', 'categoryName', 'limitPaise', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'monthKey', 'categoryId', 'categoryName', 'limitPaise', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+          isValidId(budgetId) &&
+          isValidBudget(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['monthKey', 'categoryId', 'categoryName', 'limitPaise', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(budgetId);
+      }
+
+      // Recurring templates subcollection
+      match /recurring/{recurringId} {
+        allow get: if isOwner(userId) && isValidId(recurringId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(recurringId) &&
+          isValidRecurring(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'title', 'type', 'amountPaise', 'accountId', 'categoryId', 'categoryName', 'note', 'frequency', 'nextDueMillis', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'type', 'amountPaise', 'accountId', 'toAccountId', 'categoryId', 'categoryName', 'note', 'frequency', 'nextDueMillis', 'active', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().accountId));
+
+        allow update: if isOwner(userId) &&
+          isValidId(recurringId) &&
+          isValidRecurring(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          (
+            // Action 1: Advance schedule or toggle active
+            incoming().diff(existing()).affectedKeys().hasOnly(['nextDueMillis', 'active', 'updatedAt']) ||
+            // Action 2: Full edit
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'amountPaise', 'accountId', 'toAccountId', 'categoryId', 'categoryName', 'note', 'frequency', 'nextDueMillis', 'active', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(recurringId);
+      }
+
+      // Zero-Knowledge End-to-End Encrypted Cloud Vault subcollection
+      match /e2ee_vault/{vaultId} {
+        allow get: if isOwner(userId) && isValidId(vaultId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(vaultId) &&
+          isValidEncryptedVaultChunk(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'version', 'algorithm', 'keyMode', 'kdfIterations',
+            'saltB64', 'ivB64', 'ciphertextB64', 'chunkIndex', 'chunkCount',
+            'checksumSha256', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'version', 'algorithm', 'keyMode', 'kdfIterations',
+            'saltB64', 'ivB64', 'ciphertextB64', 'chunkIndex', 'chunkCount',
+            'checksumSha256', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+          isValidId(vaultId) &&
+          isValidEncryptedVaultChunk(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'version', 'algorithm', 'keyMode', 'kdfIterations',
+            'saltB64', 'ivB64', 'ciphertextB64', 'chunkIndex', 'chunkCount',
+            'checksumSha256', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(vaultId);
+      }
+    }
+  }
+}

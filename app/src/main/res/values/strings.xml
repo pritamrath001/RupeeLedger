@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">RupeeLedger</string>
+    <string name="tab_transactions">Trans.</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_accounts">Accounts</string>
+    <string name="tab_more">More</string>
+    <string name="subtab_daily">Daily</string>
+    <string name="subtab_calendar">Calendar</string>
+    <string name="subtab_monthly">Monthly</string>
+    <string name="subtab_summary">Summary</string>
+    <string name="label_income">Income</string>
+    <string name="label_expense">Expense</string>
+    <string name="label_transfer">Transfer</string>
+    <string name="label_total">Total</string>
+    <string name="label_assets">Assets</string>
+    <string name="label_liabilities">Liabilities</string>
+    <string name="label_net_worth">Net Worth</string>
+    <string name="action_add_transaction">Add Transaction</string>
+    <string name="action_open_khata">Khata Book</string>
+    <string name="action_sign_in_google">Sign in with Google</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_search">Search Transactions</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="pin_enter_title">Enter 4-Digit PIN</string>
+    <string name="pin_create_title">Create 4-Digit PIN</string>
+    <string name="pin_confirm_title">Confirm 4-Digit PIN</string>
+    <string name="auth_headline">Master Every Rupee</string>
+    <string name="auth_subtitle">Double-entry ledger, calendar cashflow, budgets, and instant analytics synced safely to your account.</string>
+</resources>

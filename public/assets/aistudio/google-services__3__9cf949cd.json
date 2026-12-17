@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "746638576058",
+    "project_id": "rupeeledger-524ec",
+    "storage_bucket": "rupeeledger-524ec.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:746638576058:android:070249332b6467f4c23583",
+        "android_client_info": {
+          "package_name": "com.aistudio.rupeeledger.mpxkqt"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "746638576058-gp5vmar7fgg18nqs18dkj3p5ism4ma8j.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGbHId0VJzFQaZt5g_lgYY_98xAu_AQYY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "746638576058-gp5vmar7fgg18nqs18dkj3p5ism4ma8j.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

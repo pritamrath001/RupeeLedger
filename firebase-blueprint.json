@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "UserLedgerMeta": {
+      "title": "UserLedgerMeta",
+      "description": "Tracks user ledger initialization state and currency preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "seeded": { "type": "boolean", "description": "Whether starter accounts and categories were seeded." },
+        "currencyCode": { "type": "string", "description": "ISO currency code, defaults to INR." },
+        "displayName": { "type": "string", "description": "Optional user display name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "seeded", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Financial account (Cash, Bank, or Card) with exact balance in paise for double-entry accounting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Account display name." },
+        "group": { "type": "string", "enum": ["CASH", "BANK", "SAVINGS", "CARD", "INVESTMENTS", "LOAN", "OTHER"], "description": "Account grouping." },
+        "balancePaise": { "type": "integer", "description": "Current balance in paise (positive = asset, negative = liability)." },
+        "iconKey": { "type": "string", "description": "Material icon lookup key." },
+        "colorHex": { "type": "integer", "description": "ARGB color integer." },
+        "note": { "type": "string", "description": "Optional account note or last 4 digits." },
+        "hidden": { "type": "boolean", "description": "Whether account is hidden from main accounts overview." },
+        "sortOrder": { "type": "integer", "description": "Display sort order within its account group." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "group", "balancePaise", "iconKey", "colorHex", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Customizable income or expense category with icon and color.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Category name." },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"], "description": "Whether category applies to income or expense." },
+        "iconKey": { "type": "string", "description": "Icon identifier." },
+        "colorHex": { "type": "integer", "description": "ARGB color integer." },
+        "sortOrder": { "type": "integer", "description": "Ordering weight." },
+        "subcategories": { "type": "array", "items": { "type": "string" }, "description": "Optional list of subcategory names under this category." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "type", "iconKey", "colorHex", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Double-entry income, expense, or account-to-account transfer transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE", "TRANSFER"], "description": "Transaction type." },
+        "amountPaise": { "type": "integer", "description": "Positive transaction amount in paise." },
+        "accountId": { "type": "string", "description": "Primary account ID (or source account for transfers)." },
+        "toAccountId": { "type": "string", "description": "Destination account ID for TRANSFER entries." },
+        "categoryId": { "type": "string", "description": "Category ID (empty for transfers)." },
+        "categoryName": { "type": "string", "description": "Snapshot of category name." },
+        "note": { "type": "string", "description": "Transaction note or description." },
+        "occurredAtMillis": { "type": "integer", "description": "Transaction date and time in epoch milliseconds." },
+        "receiptUri": { "type": "string", "description": "Optional internal app receipt image path." },
+        "repeatFrequency": { "type": "string", "enum": ["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"], "description": "Repeat cadence tag." },
+        "bookmarked": { "type": "boolean", "description": "Whether entry is saved as a quick bookmark template." },
+        "bookmarkTitle": { "type": "string", "description": "Optional short label for bookmarked entry." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "type", "amountPaise", "accountId", "categoryId", "categoryName", "note", "occurredAtMillis", "repeatFrequency", "bookmarked", "createdAt", "updatedAt"]
+    },
+    "MonthlyBudget": {
+      "title": "MonthlyBudget",
+      "description": "Monthly spending cap for a specific category or overall monthly spending.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "monthKey": { "type": "string", "description": "Month key YYYY-MM or ALL for recurring monthly cap." },
+        "categoryId": { "type": "string", "description": "Category ID or OVERALL for total monthly budget." },
+        "categoryName": { "type": "string", "description": "Display label for the budget target." },
+        "limitPaise": { "type": "integer", "description": "Monthly limit in paise." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "monthKey", "categoryId", "categoryName", "limitPaise", "createdAt", "updatedAt"]
+    },
+    "RecurringTemplate": {
+      "title": "RecurringTemplate",
+      "description": "Recurring transaction schedule such as monthly rent, SIP, or EMI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Recurring rule title." },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE", "TRANSFER"], "description": "Transaction type." },
+        "amountPaise": { "type": "integer", "description": "Recurring amount in paise." },
+        "accountId": { "type": "string", "description": "Source account ID." },
+        "toAccountId": { "type": "string", "description": "Destination account ID for recurring transfers." },
+        "categoryId": { "type": "string", "description": "Category ID." },
+        "categoryName": { "type": "string", "description": "Category name." },
+        "note": { "type": "string", "description": "Default note." },
+        "frequency": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"], "description": "Repeat cadence." },
+        "nextDueMillis": { "type": "integer", "description": "Next scheduled execution timestamp in epoch milliseconds." },
+        "active": { "type": "boolean", "description": "Whether schedule is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "type", "amountPaise", "accountId", "categoryId", "categoryName", "note", "frequency", "nextDueMillis", "active", "createdAt", "updatedAt"]
+    },
+    "EncryptedVaultChunk": {
+      "title": "EncryptedVaultChunk",
+      "description": "Zero-knowledge AES-256-GCM encrypted chunk of a user's compressed ledger snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "version": { "type": "integer", "description": "Vault format version (1)." },
+        "algorithm": { "type": "string", "enum": ["AES-256-GCM"], "description": "Authenticated encryption algorithm." },
+        "keyMode": { "type": "string", "enum": ["AUTO_ACCOUNT", "PASSPHRASE"], "description": "Key derivation mode." },
+        "kdfIterations": { "type": "integer", "description": "PBKDF2-HMAC-SHA256 iteration count." },
+        "saltB64": { "type": "string", "description": "Base64-encoded 256-bit random salt." },
+        "ivB64": { "type": "string", "description": "Base64-encoded 96-bit GCM IV." },
+        "ciphertextB64": { "type": "string", "description": "Base64-encoded AES-256-GCM ciphertext chunk." },
+        "chunkIndex": { "type": "integer", "description": "Zero-based chunk index." },
+        "chunkCount": { "type": "integer", "description": "Total number of chunks in this vault snapshot." },
+        "checksumSha256": { "type": "string", "description": "SHA-256 hex digest of original plaintext JSON." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "version", "algorithm", "keyMode", "kdfIterations", "saltB64", "ivB64", "ciphertextB64", "chunkIndex", "chunkCount", "checksumSha256", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserLedgerMeta" },
+      "description": "Per-user ledger metadata and initialization state."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "User's financial accounts grouped by Cash, Bank, and Card."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User's income and expense categories with icons and colors."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "User's double-entry transactions."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/MonthlyBudget" },
+      "description": "User's monthly category and overall budget limits."
+    },
+    "/users/{userId}/recurring/{recurringId}": {
+      "schema": { "$ref": "#/entities/RecurringTemplate" },
+      "description": "User's recurring transaction schedules."
+    },
+    "/users/{userId}/e2ee_vault/{vaultId}": {
+      "schema": { "$ref": "#/entities/EncryptedVaultChunk" },
+      "description": "End-to-end AES-256-GCM encrypted chunks of the user's financial ledger."
+    }
+  }
+}

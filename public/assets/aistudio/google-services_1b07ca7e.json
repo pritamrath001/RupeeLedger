@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "159058970577",
+    "project_id": "study-ef5fb",
+    "storage_bucket": "study-ef5fb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:159058970577:android:03d68645f7c8d89dbd42f0",
+        "android_client_info": {
+          "package_name": "com.aistudio.rupeeledger.kvrxmp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAu33p7us0W4qmeYREGWISM8GnYborm8mc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
